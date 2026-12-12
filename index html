@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>編集費用管理システム (YSch-INV)</title>
+  <style>
+    :root {
+      --bg: #f5f7fa;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --border: #e5e7eb;
+      --danger: #dc2626;
+      --ok: #059669;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Meiryo", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    h1 { font-size: 1.1rem; margin: 0; }
+    .auth-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      font-size: 0.9rem;
+    }
+    .status-badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      background: #eef2ff;
+      color: var(--primary);
+    }
+    main {
+      max-width: 980px;
+      margin: 16px auto;
+      padding: 0 14px 48px;
+      display: grid;
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 1rem;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+    }
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    input, select, textarea {
+      font: inherit;
+      color: var(--text);
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+    }
+    button {
+      font: inherit;
+      cursor: pointer;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 8px 14px;
+      background: var(--primary);
+      color: #fff;
+      font-weight: 600;
+    }
+    button:hover { background: var(--primary-hover); }
+    button.secondary {
+      background: #fff;
+      color: var(--text);
+      border-color: var(--border);
+    }
+    button.danger {
+      background: #fff;
+      color: var(--danger);
+      border-color: #fecaca;
+    }
+    .actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+      align-items: center;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    th, td {
+      border-bottom: 1px solid var(--border);
+      padding: 8px 6px;
+      text-align: left;
+      vertical-align: middle;
+    }
+    th { color: var(--muted); font-weight: 600; }
+    .table-wrap { overflow-x: auto; }
+    .total-box {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-weight: 700;
+    }
+    @media print {
+      header, .no-print { display: none !important; }
+      body { background: #fff; }
+      main { margin: 0; max-width: 100%; padding: 0; }
+      .card { border: none; padding: 0; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>編集費用管理システム</h1>
+    </div>
+    <div class="auth-bar">
+      <span id="syncStatus" class="status-badge">未ログイン（ローカル表示）</span>
+      <span id="userLabel" style="color: var(--muted);"></span>
+      <button id="loginBtn" type="button">Googleログイン</button>
+      <button id="logoutBtn" type="button" class="secondary" style="display:none;">ログアウト</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="card no-print">
+      <h2>案件登録・編集</h2>
+      <form id="projectForm">
+        <input type="hidden" id="editId" />
+        <div class="grid">
+          <label>
+            素材受領日（ファイル名基準）
+            <input type="date" id="receiptDate" required />
+          </label>
+          <label>
+            版数（例: 0, 1, 2）
+            <input type="number" id="revisionNum" min="0" value="0" />
+          </label>
+          <label>
+            尺（秒数）
+            <input type="number" id="durationSec" min="1" placeholder="例: 45" required />
+          </label>
+          <label>
+            金額（円・税込/一括）
+            <input type="number" id="priceYen" min="0" step="1" placeholder="自動計算または手入力" required />
+          </label>
+          <label>
+            納品日
+            <input type="date" id="deliveryDate" />
+          </label>
+          <label>
+            メモ・備考
+            <input type="text" id="memo" placeholder="例: 修正1回反映" />
+          </label>
+        </div>
+
+        <div class="actions">
+          <button type="submit" id="saveBtn">案件を保存</button>
+          <button type="button" id="cancelEditBtn" class="secondary" style="display:none;">編集キャンセル</button>
+          <button type="button" id="calcRateBtn" class="secondary">秒数から単価目安を自動入力</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card no-print">
+      <h2>ギガファイル便 送付メッセージ作成</h2>
+      <div class="grid">
+        <label>
+          ダウンロードURL
+          <input type="url" id="gigaUrl" placeholder="https://gigafile.nu/..." />
+        </label>
+        <label>
+          対象ファイル名
+          <input type="text" id="gigaFileName" placeholder="例: 20261212-1.mp4" />
+        </label>
+      </div>
+      <div class="actions">
+        <button type="button" id="genMsgBtn" class="secondary">送付文を生成してコピー</button>
+      </div>
+      <textarea id="gigaMessage" rows="4" style="width:100%; margin-top:10px;" placeholder="ここに送付メッセージが生成されます"></textarea>
+    </section>
+
+    <section class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <h2>登録済み案件・請求一覧</h2>
+        <div class="actions no-print" style="margin-top:0;">
+          <label style="flex-direction:row; align-items:center; gap:6px; margin:0;">
+            <span>対象年:</span>
+            <select id="yearFilter"></select>
+          </label>
+          <button type="button" id="printBtn" class="secondary">請求書として印刷 / PDF保存</button>
+        </div>
+      </div>
+
+      <div class="table-wrap" style="margin-top:10px;">
+        <table>
+          <thead>
+            <tr>
+              <th>ファイル名</th>
+              <th>受領日</th>
+              <th>尺</th>
+              <th>納品日</th>
+              <th>金額</th>
+              <th>メモ</th>
+              <th class="no-print">操作</th>
+            </tr>
+          </thead>
+          <tbody id="projectTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="total-box">
+        <span id="countLabel">合計 0 件</span>
+        <span id="totalAmountLabel">合計金額: ¥0</span>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signInWithRedirect,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      setDoc,
+      deleteDoc,
+      onSnapshot,
+      query,
+      orderBy
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // ▼ ここにFirebaseコンソールで確認した firebaseConfig を貼り付けてください ▼
+    const FIREBASE_CONFIG = {
+ 	apiKey: "AIzaSyDdp2qX416kaXRB0h58b10d6Vfp2yvXJDc",
+  	uthDomain: "ysch-inv.firebaseapp.com",
+  	rojectId: "ysch-inv",
+  	torageBucket: "ysch-inv.firebasestorage.app",
+  	essagingSenderId: "1087996162752",
+  	ppId: "1:1087996162752:web:064ae238a76fd4935d3325",
+  	easurementId: "G-XTZKYEFCJ8"
+	;
+
+    const APP_ID = "ysch-inv";
+    const LOCAL_KEY = "ysch_inv_local_projects_v1";
+
+    let app = null;
+    let auth = null;
+    let db = null;
+    let currentUser = null;
+    let unsubscribeSnapshot = null;
+    let projects = [];
+
+    const hasValidConfig = Boolean(FIREBASE_CONFIG.apiKey && !FIREBASE_CONFIG.apiKey.startsWith("YOUR_"));
+    if (hasValidConfig) {
+      app = initializeApp(FIREBASE_CONFIG);
+      auth = getAuth(app);
+      db = getFirestore(app);
+    }
+
+    const $ = (id) => document.getElementById(id);
+
+    function formatFileName(dateStr, rev) {
+      if (!dateStr) return "";
+      const compact = dateStr.replaceAll("-", "");
+      const r = Number(rev || 0);
+      return r > 0 ? `${compact}-${r}` : compact;
+    }
+
+    function estimatePrice(sec) {
+      const s = Number(sec);
+      if (!s || s <= 0) return 0;
+      if (s < 40) return 800;
+      if (s < 50) return 900;
+      if (s < 60) return 1000;
+      if (s < 150) return 1100;
+      return Math.round(s * 8.3);
+    }
+
+    function loadLocal() {
+      try {
+        return JSON.parse(localStorage.getItem(LOCAL_KEY) || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function saveLocal(list) {
+      localStorage.setItem(LOCAL_KEY, JSON.stringify(list));
+    }
+
+    function renderYearFilter() {
+      const years = new Set([String(new Date().getFullYear())]);
+      projects.forEach((p) => {
+        if (p.receiptDate) years.add(p.receiptDate.slice(0, 4));
+      });
+      const sorted = Array.from(years).sort().reverse();
+      const sel = $("yearFilter");
+      const prev = sel.value;
+      sel.innerHTML = `<option value="ALL">すべて</option>` + sorted.map((y) => `<option value="${y}">${y}年</option>`).join("");
+      if (prev && Array.from(sel.options).some((o) => o.value === prev)) {
+        sel.value = prev;
+      } else {
+        sel.value = sorted[0] || "ALL";
+      }
+    }
+
+    function renderTable() {
+      renderYearFilter();
+      const selectedYear = $("yearFilter").value;
+      const filtered = projects.filter((p) => {
+        if (selectedYear === "ALL") return true;
+        return (p.receiptDate || "").startsWith(selectedYear);
+      });
+
+      const tbody = $("projectTableBody");
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" style="color:var(--muted); text-align:center;">該当する案件がありません</td></tr>`;
+      } else {
+        tbody.innerHTML = filtered
+          .map((p) => {
+            const fname = formatFileName(p.receiptDate, p.revisionNum);
+            return `
+              <tr>
+                <td><strong>${fname}</strong></td>
+                <td>${p.receiptDate || "-"}</td>
+                <td>${p.durationSec ? `${p.durationSec}秒` : "-"}</td>
+                <td>${p.deliveryDate || "-"}</td>
+                <td>¥${Number(p.priceYen || 0).toLocaleString()}</td>
+                <td>${p.memo || ""}</td>
+                <td class="no-print" style="white-space:nowrap;">
+                  <button type="button" class="secondary" data-edit="${p.id}">編集</button>
+                  <button type="button" class="danger" data-del="${p.id}">削除</button>
+                </td>
+              </tr>
+            `;
+          })
+          .join("");
+      }
+
+      const total = filtered.reduce((sum, p) => sum + Number(p.priceYen || 0), 0);
+      $("countLabel").textContent = `合計 ${filtered.length} 件`;
+      $("totalAmountLabel").textContent = `合計金額: ¥${total.toLocaleString()}`;
+    }
+
+    function getUserCollection() {
+      if (!db || !currentUser) return null;
+      return collection(db, "artifacts", APP_ID, "users", currentUser.uid, "projects");
+    }
+
+    async function upsertProject(data) {
+      if (currentUser && db) {
+        const ref = doc(db, "artifacts", APP_ID, "users", currentUser.uid, "projects", data.id);
+        await setDoc(ref, data, { merge: true });
+      } else {
+        const idx = projects.findIndex((x) => x.id === data.id);
+        if (idx >= 0) projects[idx] = data;
+        else projects.unshift(data);
+        saveLocal(projects);
+        renderTable();
+      }
+    }
+
+    async function removeProject(id) {
+      if (currentUser && db) {
+        await deleteDoc(doc(db, "artifacts", APP_ID, "users", currentUser.uid, "projects", id));
+      } else {
+        projects = projects.filter((x) => x.id !== id);
+        saveLocal(projects);
+        renderTable();
+      }
+    }
+
+    function resetForm() {
+      $("editId").value = "";
+      $("revisionNum").value = "0";
+      $("durationSec").value = "";
+      $("priceYen").value = "";
+      $("deliveryDate").value = "";
+      $("memo").value = "";
+      $("saveBtn").textContent = "案件を保存";
+      $("cancelEditBtn").style.display = "none";
+    }
+
+    $("calcRateBtn").addEventListener("click", () => {
+      const est = estimatePrice($("durationSec").value);
+      if (est > 0) $("priceYen").value = String(est);
+    });
+
+    $("projectForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = $("editId").value || `proj_${Date.now()}`;
+      const record = {
+        id,
+        receiptDate: $("receiptDate").value,
+        revisionNum: Number($("revisionNum").value || 0),
+        durationSec: Number($("durationSec").value || 0),
+        priceYen: Number($("priceYen").value || 0),
+        deliveryDate: $("deliveryDate").value,
+        memo: $("memo").value.trim(),
+        updatedAt: Date.now()
+      };
+      await upsertProject(record);
+      const fname = formatFileName(record.receiptDate, record.revisionNum);
+      if (fname) $("gigaFileName").value = `${fname}.mp4`;
+      resetForm();
+    });
+
+    $("cancelEditBtn").addEventListener("click", resetForm);
+
+    $("projectTableBody").addEventListener("click", async (e) => {
+      const editId = e.target.getAttribute("data-edit");
+      const delId = e.target.getAttribute("data-del");
+      if (editId) {
+        const target = projects.find((x) => x.id === editId);
+        if (!target) return;
+        $("editId").value = target.id;
+        $("receiptDate").value = target.receiptDate || "";
+        $("revisionNum").value = String(target.revisionNum ?? 0);
+        $("durationSec").value = String(target.durationSec ?? "");
+        $("priceYen").value = String(target.priceYen ?? "");
+        $("deliveryDate").value = target.deliveryDate || "";
+        $("memo").value = target.memo || "";
+        $("saveBtn").textContent = "変更を更新";
+        $("cancelEditBtn").style.display = "inline-block";
+      } else if (delId) {
+        if (confirm("この案件を削除しますか？")) {
+          await removeProject(delId);
+        }
+      }
+    });
+
+    $("yearFilter").addEventListener("change", renderTable);
+    $("printBtn").addEventListener("click", () => window.print());
+
+    $("genMsgBtn").addEventListener("click", async () => {
+      const fileName = $("gigaFileName").value.trim() || "納品データ.mp4";
+      const url = $("gigaUrl").value.trim() || "（URLを入力してください）";
+      const msg = `お疲れ様です。編集データが完成しましたのでお送りします。\n\nファイル名: ${fileName}\nダウンロードURL: ${url}\n\nご確認よろしくお願いいたします。`;
+      $("gigaMessage").value = msg;
+      try {
+        await navigator.clipboard.writeText(msg);
+      } catch {}
+    });
+
+    $("loginBtn").addEventListener("click", async () => {
+      if (!auth) {
+        alert("コード内の FIREBASE_CONFIG に正しい値を設定してください。");
+        return;
+      }
+      const provider = new GoogleAuthProvider();
+      try {
+        await signInWithPopup(auth, provider);
+      } catch {
+        await signInWithRedirect(auth, provider);
+      }
+    });
+
+    $("logoutBtn").addEventListener("click", async () => {
+      if (auth) await signOut(auth);
+    });
+
+    // 初期表示
+    $("receiptDate").value = new Date().toISOString().slice(0, 10);
+    projects = loadLocal();
+    renderTable();
+
+    if (auth) {
+      onAuthStateChanged(auth, (user) => {
+        currentUser = user;
+        if (unsubscribeSnapshot) {
+          unsubscribeSnapshot();
+          unsubscribeSnapshot = null;
+        }
+        if (user) {
+          $("loginBtn").style.display = "none";
+          $("logoutBtn").style.display = "inline-block";
+          $("userLabel").textContent = user.email || user.displayName || "ログイン中";
+          $("syncStatus").textContent = "クラウド同期中";
+          $("syncStatus").style.background = "#ecfdf5";
+          $("syncStatus").style.color = "var(--ok)";
+
+          const q = query(getUserCollection(), orderBy("updatedAt", "desc"));
+          unsubscribeSnapshot = onSnapshot(q, (snap) => {
+            projects = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            renderTable();
+          });
+        } else {
+          $("loginBtn").style.display = "inline-block";
+          $("logoutBtn").style.display = "none";
+          $("userLabel").textContent = "";
+          $("syncStatus").textContent = "未ログイン（ローカル表示）";
+          $("syncStatus").style.background = "#eef2ff";
+          $("syncStatus").style.color = "var(--primary)";
+          projects = loadLocal();
+          renderTable();
+        }
+      });
+    }
+  </script>
+</body>
+</html>
