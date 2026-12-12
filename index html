@@ -15,6 +15,7 @@
       --border: #e5e7eb;
       --danger: #dc2626;
       --ok: #059669;
+      --soft: #eef2ff;
     }
     * { box-sizing: border-box; }
     body {
@@ -37,20 +38,44 @@
       align-items: center;
       justify-content: space-between;
     }
-    h1 { font-size: 1.1rem; margin: 0; }
+    .header-left {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+    }
+    h1 { font-size: 1.05rem; margin: 0; }
+    .nav-tabs {
+      display: flex;
+      gap: 6px;
+    }
+    .tab-btn {
+      background: var(--soft);
+      color: var(--text);
+      padding: 6px 12px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      border-radius: 8px;
+      border: 1px solid transparent;
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+    }
     .auth-bar {
       display: flex;
       gap: 8px;
       align-items: center;
       flex-wrap: wrap;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
     }
     .status-badge {
       padding: 4px 10px;
       border-radius: 999px;
-      font-size: 0.8rem;
-      background: #eef2ff;
+      font-size: 0.78rem;
+      background: var(--soft);
       color: var(--primary);
+      font-weight: 600;
     }
     main {
       max-width: 980px;
@@ -69,6 +94,11 @@
       margin: 0 0 12px;
       font-size: 1rem;
     }
+    .hint {
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin: -6px 0 12px;
+    }
     .grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -78,7 +108,7 @@
       display: flex;
       flex-direction: column;
       gap: 4px;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       color: var(--muted);
     }
     input, select, textarea {
@@ -141,18 +171,28 @@
       border-top: 1px solid var(--border);
       font-weight: 700;
     }
+    .saved-notice {
+      font-size: 0.85rem;
+      color: var(--ok);
+      font-weight: 600;
+    }
     @media print {
-      header, .no-print { display: none !important; }
+      header, .no-print, #pricingPage { display: none !important; }
       body { background: #fff; }
       main { margin: 0; max-width: 100%; padding: 0; }
       .card { border: none; padding: 0; }
+      #projectsPage { display: block !important; }
     }
   </style>
 </head>
 <body>
   <header>
-    <div>
+    <div class="header-left">
       <h1>編集費用管理システム</h1>
+      <nav class="nav-tabs no-print" aria-label="ページ切り替え">
+        <button type="button" id="tabProjects" class="tab-btn active">案件・請求書</button>
+        <button type="button" id="tabPricing" class="tab-btn">単価設定</button>
+      </nav>
     </div>
     <div class="auth-bar">
       <span id="syncStatus" class="status-badge">未ログイン（ローカル表示）</span>
@@ -163,97 +203,153 @@
   </header>
 
   <main>
-    <section class="card no-print">
-      <h2>案件登録・編集</h2>
-      <form id="projectForm">
-        <input type="hidden" id="editId" />
+    <!-- 案件管理・請求書ページ -->
+    <div id="projectsPage">
+      <section class="card no-print">
+        <h2>案件登録・編集</h2>
+        <form id="projectForm">
+          <input type="hidden" id="editId" />
+          <div class="grid">
+            <label>
+              素材受領日（ファイル名基準）
+              <input type="date" id="receiptDate" required />
+            </label>
+            <label>
+              版数（例: 0, 1, 2）
+              <input type="number" id="revisionNum" min="0" value="0" />
+            </label>
+            <label>
+              尺（秒数）
+              <input type="number" id="durationSec" min="1" placeholder="例: 45" required />
+            </label>
+            <label>
+              金額（円・一括）
+              <input type="number" id="priceYen" min="0" step="1" placeholder="自動計算または手入力" required />
+            </label>
+            <label>
+              納品日
+              <input type="date" id="deliveryDate" />
+            </label>
+            <label>
+              メモ・備考
+              <input type="text" id="memo" placeholder="例: 修正1回反映" />
+            </label>
+          </div>
+
+          <div class="actions">
+            <button type="submit" id="saveBtn">案件を保存</button>
+            <button type="button" id="cancelEditBtn" class="secondary" style="display:none;">編集キャンセル</button>
+            <button type="button" id="calcRateBtn" class="secondary">秒数から単価目安を自動入力</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card no-print" style="margin-top:16px;">
+        <h2>ギガファイル便 送付メッセージ作成</h2>
         <div class="grid">
           <label>
-            素材受領日（ファイル名基準）
-            <input type="date" id="receiptDate" required />
+            ダウンロードURL
+            <input type="url" id="gigaUrl" placeholder="https://gigafile.nu/..." />
           </label>
           <label>
-            版数（例: 0, 1, 2）
-            <input type="number" id="revisionNum" min="0" value="0" />
+            対象ファイル名
+            <input type="text" id="gigaFileName" placeholder="例: 20261212-1.mp4" />
+          </label>
+        </div>
+        <div class="actions">
+          <button type="button" id="genMsgBtn" class="secondary">送付文を生成してコピー</button>
+        </div>
+        <textarea id="gigaMessage" rows="4" style="width:100%; margin-top:10px;" placeholder="ここに送付メッセージが生成されます"></textarea>
+      </section>
+
+      <section class="card" style="margin-top:16px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <h2>登録済み案件・請求一覧</h2>
+          <div class="actions no-print" style="margin-top:0;">
+            <label style="flex-direction:row; align-items:center; gap:6px; margin:0;">
+              <span>対象年:</span>
+              <select id="yearFilter"></select>
+            </label>
+            <button type="button" id="printBtn" class="secondary">請求書として印刷 / PDF保存</button>
+          </div>
+        </div>
+
+        <div class="table-wrap" style="margin-top:10px;">
+          <table>
+            <thead>
+              <tr>
+                <th>ファイル名</th>
+                <th>受領日</th>
+                <th>尺</th>
+                <th>納品日</th>
+                <th>金額</th>
+                <th>メモ</th>
+                <th class="no-print">操作</th>
+              </tr>
+            </thead>
+            <tbody id="projectTableBody"></tbody>
+          </table>
+        </div>
+
+        <div class="total-box">
+          <span id="countLabel">合計 0 件</span>
+          <span id="totalAmountLabel">合計金額: ¥0</span>
+        </div>
+      </section>
+    </div>
+
+    <!-- 単価設定ページ -->
+    <div id="pricingPage" style="display:none;">
+      <section class="card">
+        <h2>短尺・固定単価ルール（秒数未満で判定）</h2>
+        <p class="hint">上から順に「尺（秒）が指定秒数未満」のときに適用されます。将来の単価改定に合わせて自由に編集・追加・削除できます。</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>上限秒数（〜秒未満）</th>
+                <th>単価（円）</th>
+                <th>説明ラベル</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="tiersTableBody"></tbody>
+          </table>
+        </div>
+        <div class="actions">
+          <button type="button" id="addTierBtn" class="secondary">＋ 段階ルールを追加</button>
+        </div>
+      </section>
+
+      <section class="card" style="margin-top:16px;">
+        <h2>長尺・秒単価ルール</h2>
+        <p class="hint">どの「〜秒未満」にも当てはまらない長尺動画（基準秒数以上）に適用される計算ルールです。</p>
+        <div class="grid">
+          <label>
+            長尺適用になる基準秒数（以上）
+            <input type="number" id="longMinSec" min="1" step="1" />
           </label>
           <label>
-            尺（秒数）
-            <input type="number" id="durationSec" min="1" placeholder="例: 45" required />
+            1秒あたりの単価（円/秒）
+            <input type="number" id="longPerSec" min="0" step="0.1" />
           </label>
           <label>
-            金額（円・税込/一括）
-            <input type="number" id="priceYen" min="0" step="1" placeholder="自動計算または手入力" required />
-          </label>
-          <label>
-            納品日
-            <input type="date" id="deliveryDate" />
-          </label>
-          <label>
-            メモ・備考
-            <input type="text" id="memo" placeholder="例: 修正1回反映" />
+            端数処理
+            <select id="roundingMode">
+              <option value="round">四捨五入</option>
+              <option value="floor">切り捨て</option>
+              <option value="ceil">切り上げ</option>
+            </select>
           </label>
         </div>
 
         <div class="actions">
-          <button type="submit" id="saveBtn">案件を保存</button>
-          <button type="button" id="cancelEditBtn" class="secondary" style="display:none;">編集キャンセル</button>
-          <button type="button" id="calcRateBtn" class="secondary">秒数から単価目安を自動入力</button>
+          <button type="button" id="savePricingBtn">単価設定を保存</button>
+          <button type="button" id="resetPricingBtn" class="secondary">初期値に戻す</button>
+          <span id="pricingSavedMsg" class="saved-notice"></span>
         </div>
-      </form>
-    </section>
-
-    <section class="card no-print">
-      <h2>ギガファイル便 送付メッセージ作成</h2>
-      <div class="grid">
-        <label>
-          ダウンロードURL
-          <input type="url" id="gigaUrl" placeholder="https://gigafile.nu/..." />
-        </label>
-        <label>
-          対象ファイル名
-          <input type="text" id="gigaFileName" placeholder="例: 20261212-1.mp4" />
-        </label>
-      </div>
-      <div class="actions">
-        <button type="button" id="genMsgBtn" class="secondary">送付文を生成してコピー</button>
-      </div>
-      <textarea id="gigaMessage" rows="4" style="width:100%; margin-top:10px;" placeholder="ここに送付メッセージが生成されます"></textarea>
-    </section>
-
-    <section class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-        <h2>登録済み案件・請求一覧</h2>
-        <div class="actions no-print" style="margin-top:0;">
-          <label style="flex-direction:row; align-items:center; gap:6px; margin:0;">
-            <span>対象年:</span>
-            <select id="yearFilter"></select>
-          </label>
-          <button type="button" id="printBtn" class="secondary">請求書として印刷 / PDF保存</button>
-        </div>
-      </div>
-
-      <div class="table-wrap" style="margin-top:10px;">
-        <table>
-          <thead>
-            <tr>
-              <th>ファイル名</th>
-              <th>受領日</th>
-              <th>尺</th>
-              <th>納品日</th>
-              <th>金額</th>
-              <th>メモ</th>
-              <th class="no-print">操作</th>
-            </tr>
-          </thead>
-          <tbody id="projectTableBody"></tbody>
-        </table>
-      </div>
-
-      <div class="total-box">
-        <span id="countLabel">合計 0 件</span>
-        <span id="totalAmountLabel">合計金額: ¥0</span>
-      </div>
-    </section>
+      </section>
+    </div>
   </main>
 
   <script type="module">
@@ -279,24 +375,39 @@
 
     // ▼ ここにFirebaseコンソールで確認した firebaseConfig を貼り付けてください ▼
     const FIREBASE_CONFIG = {
- 	apiKey: "AIzaSyDdp2qX416kaXRB0h58b10d6Vfp2yvXJDc",
-  	uthDomain: "ysch-inv.firebaseapp.com",
-  	rojectId: "ysch-inv",
-  	torageBucket: "ysch-inv.firebasestorage.app",
-  	essagingSenderId: "1087996162752",
-  	ppId: "1:1087996162752:web:064ae238a76fd4935d3325",
-  	easurementId: "G-XTZKYEFCJ8"
-	;
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_AUTH_DOMAIN",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_STORAGE_BUCKET",
+      messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
 
     const APP_ID = "ysch-inv";
-    const LOCAL_KEY = "ysch_inv_local_projects_v1";
+    const LOCAL_PROJECTS_KEY = "ysch_inv_local_projects_v1";
+    const LOCAL_PRICING_KEY = "ysch_inv_pricing_v1";
+
+    const DEFAULT_PRICING = {
+      tiers: [
+        { maxSec: 40, price: 800, label: "40秒未満" },
+        { maxSec: 50, price: 900, label: "50秒未満" },
+        { maxSec: 60, price: 1000, label: "60秒未満" },
+        { maxSec: 150, price: 1100, label: "150秒未満" }
+      ],
+      longMinSec: 150,
+      longPerSec: 8.3,
+      roundingMode: "round",
+      updatedAt: Date.now()
+    };
 
     let app = null;
     let auth = null;
     let db = null;
     let currentUser = null;
-    let unsubscribeSnapshot = null;
+    let unsubscribeProjects = null;
+    let unsubscribePricing = null;
     let projects = [];
+    let pricing = clonePricing(DEFAULT_PRICING);
 
     const hasValidConfig = Boolean(FIREBASE_CONFIG.apiKey && !FIREBASE_CONFIG.apiKey.startsWith("YOUR_"));
     if (hasValidConfig) {
@@ -307,6 +418,69 @@
 
     const $ = (id) => document.getElementById(id);
 
+    function clonePricing(obj) {
+      return {
+        tiers: Array.isArray(obj?.tiers) ? obj.tiers.map((t) => ({ ...t })) : [],
+        longMinSec: Number(obj?.longMinSec ?? 150),
+        longPerSec: Number(obj?.longPerSec ?? 8.3),
+        roundingMode: obj?.roundingMode || "round",
+        updatedAt: Number(obj?.updatedAt || Date.now())
+      };
+    }
+
+    function loadLocalProjects() {
+      try {
+        return JSON.parse(localStorage.getItem(LOCAL_PROJECTS_KEY) || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function saveLocalProjects(list) {
+      localStorage.setItem(LOCAL_PROJECTS_KEY, JSON.stringify(list));
+    }
+
+    function loadLocalPricing() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(LOCAL_PRICING_KEY) || "null");
+        return raw ? clonePricing(raw) : clonePricing(DEFAULT_PRICING);
+      } catch {
+        return clonePricing(DEFAULT_PRICING);
+      }
+    }
+
+    function saveLocalPricing(cfg) {
+      localStorage.setItem(LOCAL_PRICING_KEY, JSON.stringify(cfg));
+    }
+
+    function applyRounding(val, mode) {
+      if (mode === "floor") return Math.floor(val);
+      if (mode === "ceil") return Math.ceil(val);
+      return Math.round(val);
+    }
+
+    function estimatePrice(sec) {
+      const s = Number(sec);
+      if (!s || s <= 0) return 0;
+
+      const sortedTiers = [...(pricing.tiers || [])]
+        .filter((t) => Number(t.maxSec) > 0)
+        .sort((a, b) => Number(a.maxSec) - Number(b.maxSec));
+
+      for (const tier of sortedTiers) {
+        if (s < Number(tier.maxSec)) {
+          return Number(tier.price || 0);
+        }
+      }
+
+      if (s >= Number(pricing.longMinSec || 150)) {
+        return applyRounding(s * Number(pricing.longPerSec || 0), pricing.roundingMode);
+      }
+
+      const lastTier = sortedTiers[sortedTiers.length - 1];
+      return lastTier ? Number(lastTier.price || 0) : 0;
+    }
+
     function formatFileName(dateStr, rev) {
       if (!dateStr) return "";
       const compact = dateStr.replaceAll("-", "");
@@ -314,26 +488,68 @@
       return r > 0 ? `${compact}-${r}` : compact;
     }
 
-    function estimatePrice(sec) {
-      const s = Number(sec);
-      if (!s || s <= 0) return 0;
-      if (s < 40) return 800;
-      if (s < 50) return 900;
-      if (s < 60) return 1000;
-      if (s < 150) return 1100;
-      return Math.round(s * 8.3);
-    }
-
-    function loadLocal() {
-      try {
-        return JSON.parse(localStorage.getItem(LOCAL_KEY) || "[]");
-      } catch {
-        return [];
+    function switchPage(pageName) {
+      const isProjects = pageName === "projects";
+      $("projectsPage").style.display = isProjects ? "block" : "none";
+      $("pricingPage").style.display = isProjects ? "none" : "block";
+      $("tabProjects").classList.toggle("active", isProjects);
+      $("tabPricing").classList.toggle("active", !isProjects);
+      if (!isProjects) {
+        renderPricingEditor();
       }
     }
 
-    function saveLocal(list) {
-      localStorage.setItem(LOCAL_KEY, JSON.stringify(list));
+    function renderPricingEditor() {
+      const tbody = $("tiersTableBody");
+      const list = pricing.tiers || [];
+      tbody.innerHTML = list
+        .map(
+          (t, idx) => `
+            <tr>
+              <td><input type="number" min="1" step="1" data-tier-max="${idx}" value="${t.maxSec}" style="width:110px;" /></td>
+              <td><input type="number" min="0" step="1" data-tier-price="${idx}" value="${t.price}" style="width:120px;" /></td>
+              <td><input type="text" data-tier-label="${idx}" value="${t.label || ""}" placeholder="例: 40秒未満" style="width:160px;" /></td>
+              <td><button type="button" class="danger" data-tier-del="${idx}">削除</button></td>
+            </tr>
+          `
+        )
+        .join("");
+
+      $("longMinSec").value = String(pricing.longMinSec ?? 150);
+      $("longPerSec").value = String(pricing.longPerSec ?? 8.3);
+      $("roundingMode").value = pricing.roundingMode || "round";
+    }
+
+    function collectPricingFromForm() {
+      const tiers = [];
+      const rows = $("tiersTableBody").querySelectorAll("tr");
+      rows.forEach((tr) => {
+        const maxSec = Number(tr.querySelector("[data-tier-max]")?.value || 0);
+        const price = Number(tr.querySelector("[data-tier-price]")?.value || 0);
+        const label = (tr.querySelector("[data-tier-label]")?.value || "").trim() || `${maxSec}秒未満`;
+        if (maxSec > 0) {
+          tiers.push({ maxSec, price, label });
+        }
+      });
+      tiers.sort((a, b) => a.maxSec - b.maxSec);
+
+      return {
+        tiers,
+        longMinSec: Number($("longMinSec").value || 150),
+        longPerSec: Number($("longPerSec").value || 0),
+        roundingMode: $("roundingMode").value || "round",
+        updatedAt: Date.now()
+      };
+    }
+
+    async function persistPricing(nextCfg) {
+      pricing = clonePricing(nextCfg);
+      saveLocalPricing(pricing);
+      renderPricingEditor();
+      if (currentUser && db) {
+        const ref = doc(db, "artifacts", APP_ID, "users", currentUser.uid, "settings", "pricing");
+        await setDoc(ref, pricing, { merge: true });
+      }
     }
 
     function renderYearFilter() {
@@ -390,11 +606,6 @@
       $("totalAmountLabel").textContent = `合計金額: ¥${total.toLocaleString()}`;
     }
 
-    function getUserCollection() {
-      if (!db || !currentUser) return null;
-      return collection(db, "artifacts", APP_ID, "users", currentUser.uid, "projects");
-    }
-
     async function upsertProject(data) {
       if (currentUser && db) {
         const ref = doc(db, "artifacts", APP_ID, "users", currentUser.uid, "projects", data.id);
@@ -403,7 +614,7 @@
         const idx = projects.findIndex((x) => x.id === data.id);
         if (idx >= 0) projects[idx] = data;
         else projects.unshift(data);
-        saveLocal(projects);
+        saveLocalProjects(projects);
         renderTable();
       }
     }
@@ -413,7 +624,7 @@
         await deleteDoc(doc(db, "artifacts", APP_ID, "users", currentUser.uid, "projects", id));
       } else {
         projects = projects.filter((x) => x.id !== id);
-        saveLocal(projects);
+        saveLocalProjects(projects);
         renderTable();
       }
     }
@@ -429,6 +640,44 @@
       $("cancelEditBtn").style.display = "none";
     }
 
+    // タブイベント
+    $("tabProjects").addEventListener("click", () => switchPage("projects"));
+    $("tabPricing").addEventListener("click", () => switchPage("pricing"));
+
+    // 単価設定イベント
+    $("addTierBtn").addEventListener("click", () => {
+      const current = collectPricingFromForm();
+      current.tiers.push({ maxSec: 60, price: 1000, label: "60秒未満" });
+      pricing = current;
+      renderPricingEditor();
+    });
+
+    $("tiersTableBody").addEventListener("click", (e) => {
+      const delIdx = e.target.getAttribute("data-tier-del");
+      if (delIdx !== null) {
+        const current = collectPricingFromForm();
+        current.tiers.splice(Number(delIdx), 1);
+        pricing = current;
+        renderPricingEditor();
+      }
+    });
+
+    $("savePricingBtn").addEventListener("click", async () => {
+      const nextCfg = collectPricingFromForm();
+      await persistPricing(nextCfg);
+      $("pricingSavedMsg").textContent = "単価設定を保存しました";
+      setTimeout(() => { $("pricingSavedMsg").textContent = ""; }, 2500);
+    });
+
+    $("resetPricingBtn").addEventListener("click", async () => {
+      if (confirm("単価設定を初期値に戻しますか？")) {
+        await persistPricing({ ...clonePricing(DEFAULT_PRICING), updatedAt: Date.now() });
+        $("pricingSavedMsg").textContent = "初期値に戻しました";
+        setTimeout(() => { $("pricingSavedMsg").textContent = ""; }, 2500);
+      }
+    });
+
+    // 案件登録・一覧イベント
     $("calcRateBtn").addEventListener("click", () => {
       const est = estimatePrice($("durationSec").value);
       if (est > 0) $("priceYen").value = String(est);
@@ -509,16 +758,23 @@
 
     // 初期表示
     $("receiptDate").value = new Date().toISOString().slice(0, 10);
-    projects = loadLocal();
+    pricing = loadLocalPricing();
+    projects = loadLocalProjects();
+    renderPricingEditor();
     renderTable();
 
     if (auth) {
       onAuthStateChanged(auth, (user) => {
         currentUser = user;
-        if (unsubscribeSnapshot) {
-          unsubscribeSnapshot();
-          unsubscribeSnapshot = null;
+        if (unsubscribeProjects) {
+          unsubscribeProjects();
+          unsubscribeProjects = null;
         }
+        if (unsubscribePricing) {
+          unsubscribePricing();
+          unsubscribePricing = null;
+        }
+
         if (user) {
           $("loginBtn").style.display = "none";
           $("logoutBtn").style.display = "inline-block";
@@ -527,19 +783,33 @@
           $("syncStatus").style.background = "#ecfdf5";
           $("syncStatus").style.color = "var(--ok)";
 
-          const q = query(getUserCollection(), orderBy("updatedAt", "desc"));
-          unsubscribeSnapshot = onSnapshot(q, (snap) => {
+          const qProjects = query(
+            collection(db, "artifacts", APP_ID, "users", user.uid, "projects"),
+            orderBy("updatedAt", "desc")
+          );
+          unsubscribeProjects = onSnapshot(qProjects, (snap) => {
             projects = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
             renderTable();
+          });
+
+          const pricingDocRef = doc(db, "artifacts", APP_ID, "users", user.uid, "settings", "pricing");
+          unsubscribePricing = onSnapshot(pricingDocRef, (snap) => {
+            if (snap.exists()) {
+              pricing = clonePricing(snap.data());
+              saveLocalPricing(pricing);
+              renderPricingEditor();
+            }
           });
         } else {
           $("loginBtn").style.display = "inline-block";
           $("logoutBtn").style.display = "none";
           $("userLabel").textContent = "";
           $("syncStatus").textContent = "未ログイン（ローカル表示）";
-          $("syncStatus").style.background = "#eef2ff";
+          $("syncStatus").style.background = "var(--soft)";
           $("syncStatus").style.color = "var(--primary)";
-          projects = loadLocal();
+          pricing = loadLocalPricing();
+          projects = loadLocalProjects();
+          renderPricingEditor();
           renderTable();
         }
       });
